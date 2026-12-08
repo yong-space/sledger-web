@@ -1,13 +1,12 @@
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
-import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import Button from '@mui/material/Button';
 import Dialog from '../core/dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -22,7 +21,6 @@ import 'dayjs/locale/en-sg';
 import minMax from 'dayjs/plugin/minMax';
 import utc from 'dayjs/plugin/utc';
 import { useEffect, useState } from 'react';
-import styled from 'styled-components';
 import api from '../core/api';
 import state from '../core/state';
 import { cpfCodes } from '../util/cpf-codes';
@@ -32,16 +30,26 @@ import FxField from './fx-field';
 import { upsertRows } from './transaction-rows';
 import { isMultiCurrency, Transaction } from '../core/types';
 
-const DateBar = styled.div`
-    display: flex;
-    justify-content: space-between;
-    gap: .7rem;
-`;
-
-const DateButton = styled(IconButton)`
-    height: fit-content;
-    align-self: center;
-`
+// End adornment for the date and month fields: back/forward arrows ahead of the picker's own calendar button.
+// The arrows keep clicks to themselves so the field does not take focus and highlight a section.
+const StepperAdornment = ({ children, onStep, unit, ownerState, ...props }) => {
+    const stepButton = (amount, label, icon) => (
+        <IconButton
+            aria-label={label}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { e.stopPropagation(); onStep(amount); }}
+        >
+            {icon}
+        </IconButton>
+    );
+    return (
+        <InputAdornment {...props}>
+            {stepButton(-1, `Previous ${unit}`, <KeyboardArrowLeftIcon />)}
+            {stepButton(1, `Next ${unit}`, <KeyboardArrowRightIcon />)}
+            {children}
+        </InputAdornment>
+    );
+};
 
 const AddTransactionDialog = ({
     setShowAddDialog, transactionToEdit, setTransactionToEdit, setSelectedRows, apiRef,
@@ -263,30 +271,24 @@ const AddTransactionDialog = ({
     const shiftDate = (amount, unit) =>
         setDate((date?.isValid() ? date : dayjs.utc()).add(amount, unit).startOf('day'));
 
+    const shiftMonth = (amount) =>
+        setMonth((month?.isValid() ? month : dayjs.utc().startOf('month')).add(amount, 'month'));
+
     const fields = {
         date: (
-            <DateBar key="date">
-                <DateButton onClick={() => shiftDate(-1, 'month')}>
-                    <KeyboardDoubleArrowLeftIcon />
-                </DateButton>
-                <DateButton onClick={() => shiftDate(-1, 'day')}>
-                    <KeyboardArrowLeftIcon />
-                </DateButton>
-                <DatePicker
-                    label="Date"
-                    value={date}
-                    format="YYYY-MM-DD"
-                    onChange={(newValue) => setDate(newValue)}
-                    slotProps={{ textField: { variant: 'outlined' } }}
-                    sx={{ flexGrow: 1 }}
-                />
-                <DateButton onClick={() => shiftDate(1, 'day')}>
-                    <KeyboardArrowRightIcon />
-                </DateButton>
-                <DateButton onClick={() => shiftDate(1, 'month')}>
-                    <KeyboardDoubleArrowRightIcon />
-                </DateButton>
-            </DateBar>
+            <DatePicker
+                key="date"
+                label="Date"
+                value={date}
+                format="YYYY-MM-DD"
+                onChange={(newValue) => setDate(newValue)}
+                slots={{ inputAdornment: StepperAdornment }}
+                slotProps={{
+                    textField: { variant: 'outlined' },
+                    // @ts-ignore: extra props for the custom adornment slot
+                    inputAdornment: { unit: 'day', onStep: (amount) => shiftDate(amount, 'day') },
+                }}
+            />
         ),
         month: (
             <DatePicker
@@ -297,7 +299,12 @@ const AddTransactionDialog = ({
                 value={month}
                 format="YYYY MMM"
                 onChange={(newValue) => setMonth(newValue)}
-                slotProps={{ textField: { variant: 'outlined' } }}
+                slots={{ inputAdornment: StepperAdornment }}
+                slotProps={{
+                    textField: { variant: 'outlined' },
+                    // @ts-ignore: extra props for the custom adornment slot
+                    inputAdornment: { unit: 'month', onStep: shiftMonth },
+                }}
                 sx={{ display: (selectedAccount?.type === 'Credit' || code === 'CON') ? 'flex' : 'none' }}
             />
         ),

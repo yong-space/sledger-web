@@ -290,6 +290,31 @@ test('the billing month picker sets every import row for credit accounts', async
     expect(body.map((t) => t.billingMonth)).toEqual([ '2024-04-01T00:00:00.000Z', '2024-04-01T00:00:00.000Z' ]);
 });
 
+test('the billing month arrows in the edit dialog step one month at a time', async ({ page }) => {
+    const visaTx = {
+        id: 20, accountId: 2, date: '2024-03-14T00:00:00Z', billingMonth: '2024-03-01T00:00:00Z',
+        amount: -25, balance: -25, remarks: 'Dinner', category: 'Food', subCategory: 'Food',
+    };
+    await mockApi(page, {
+        'GET /api/transaction/2': [ visaTx ],
+        'PUT /api/transaction': [ { ...visaTx, billingMonth: '2024-04-01T00:00:00Z' } ],
+    });
+    await page.goto('/tx/2');
+    await page.getByText('Dinner').dblclick();
+    const dialog = page.getByRole('dialog');
+    const month = dialog.getByRole('group', { name: 'Billing Month' });
+    await expect(month.getByRole('spinbutton', { name: 'Month' })).toHaveText('Mar');
+
+    await dialog.getByRole('button', { name: 'Next month' }).click();
+    await dialog.getByRole('button', { name: 'Next month' }).click();
+    await dialog.getByRole('button', { name: 'Previous month' }).click();
+    await expect(month.getByRole('spinbutton', { name: 'Month' })).toHaveText('Apr');
+
+    const saveRequest = page.waitForRequest((req) => req.url().includes('/api/transaction') && req.method() === 'PUT');
+    await dialog.getByRole('button', { name: 'Save Changes' }).click();
+    expect((await saveRequest).postDataJSON()[0].billingMonth).toBe('2024-04-01T00:00:00.000Z');
+});
+
 test('Edit with one selected row opens a pre-filled edit dialog', async ({ page }) => {
     await page.goto('/tx/1');
     await page.getByRole('gridcell', { name: 'Groceries' }).click();

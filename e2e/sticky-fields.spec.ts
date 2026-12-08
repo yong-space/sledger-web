@@ -155,7 +155,7 @@ test('a date change sticks for the next Add dialog even when cancelled', async (
 
     await page.getByText('Foreign spend').first().dblclick();
     await expect(dateField(page)).toContainText('2024-02-01');
-    await page.locator('form button').nth(1).click(); // back one day
+    await page.getByRole('button', { name: 'Previous day' }).click();
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('button', { name: /add/i }).click();
@@ -186,7 +186,7 @@ test('a cleared date blocks submission instead of crashing', async ({ page }) =>
     await expect(page.getByText('Enter a valid date')).toBeVisible();
 
     // The day arrows recover from an empty date
-    await page.locator('form button').nth(3).click(); // forward one day (nth(2) is the calendar button)
+    await page.getByRole('button', { name: 'Next day' }).click();
     await expect(dateField(page)).not.toContainText('YYYY');
     expect(errors).toEqual([]);
 });
