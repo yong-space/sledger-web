@@ -6,7 +6,7 @@ import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import state from '../core/state';
 
-const ConfirmDialog = ({ open, setOpen, title, message, confirm }) => {
+const ConfirmDialog = ({ open, setOpen, title, message, confirm, maxWidth = 'sm' }) => {
     const loading = state.useState(state.loading)[0];
     const close = () => {
         if (!loading) {
@@ -17,6 +17,7 @@ const ConfirmDialog = ({ open, setOpen, title, message, confirm }) => {
         <Dialog
             open={open}
             onClose={close}
+            maxWidth={maxWidth}
             aria-labelledby="confirm-dialog-title"
             aria-describedby="confirm-dialog-description"
         >
@@ -24,7 +25,8 @@ const ConfirmDialog = ({ open, setOpen, title, message, confirm }) => {
                 {title}
             </DialogTitle>
             <DialogContent>
-                <DialogContentText id="confirm-dialog-description">
+                {/* a div, not the default <p>, when the message is markup such as a table */}
+                <DialogContentText id="confirm-dialog-description" component={typeof message === 'string' ? 'p' : 'div'}>
                     {message}
                 </DialogContentText>
             </DialogContent>

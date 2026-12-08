@@ -7,10 +7,10 @@ import Paper from '@mui/material/Paper';
 import Popper from '@mui/material/Popper';
 import api from '../core/api';
 import { gridRowSelectionCountSelector } from '@mui/x-data-grid';
-import { refreshRows } from './transaction-rows';
+import { mergeTransactions, refreshRows } from './transaction-rows';
 
 const ContextMenu = ({
-    mode, contextRow, contextMenuPosition, setContextMenuPosition, setTxToSplit, apiRef, setTransactions, setSelectionModel,
+    contextRow, contextMenuPosition, setContextMenuPosition, setTxToSplit, apiRef, setTransactions,
 }) => {
     const { editTransaction, deleteTransaction, listTransactions, showStatus } = api();
 
@@ -24,28 +24,16 @@ const ContextMenu = ({
     const handleMergeTransaction = () => {
         setContextMenuPosition(null);
         const tx = Array.from(apiRef.current.getSelectedRows().values());
-        const mainTx = (mode === 'import') ? tx[0] : { ...tx[0] };
-        for (let i=1; i<tx.length; i++) {
-            const subTx = tx[i];
-            mainTx.amount += subTx.amount;
-            if (mainTx.remarks && mainTx.remarks !== subTx.remarks) {
-                mainTx.remarks += " " + subTx.remarks;
-            }
-        };
+        const mainTx = mergeTransactions(tx[0], tx.slice(1));
         const idsToDelete = tx.slice(1).map(({ id }) => id);
-        if (mode === 'import') {
-            setTransactions((t) => t.filter(({id}) => !idsToDelete.includes(id)));
-            setSelectionModel({ type: 'include', ids: new Set([ mainTx.id ]) });
-        } else {
-            editTransaction([ mainTx ], () => {
-                deleteTransaction(idsToDelete, () => {
-                    listTransactions(mainTx.accountId, (allTx) => {
-                        setTransactions((rows) => refreshRows(rows.filter(({ id }) => !idsToDelete.includes(id)), allTx));
-                        showStatus('success', 'Transactions merged');
-                    });
+        editTransaction([ mainTx ], () => {
+            deleteTransaction(idsToDelete, () => {
+                listTransactions(mainTx.accountId, (allTx) => {
+                    setTransactions((rows) => refreshRows(rows.filter(({ id }) => !idsToDelete.includes(id)), allTx));
+                    showStatus('success', 'Transactions merged');
                 });
             });
-        }
+        });
     };
 
     // Deliberately not a modal Menu: a modal would aria-hide #root while the

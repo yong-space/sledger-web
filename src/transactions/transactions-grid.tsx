@@ -325,7 +325,6 @@ const TransactionsGrid = ({ accounts, query, selectedAccount, setShowAddDialog, 
                 }}
             />
             <ContextMenu
-                mode="main"
                 contextRow={contextRow}
                 contextMenuPosition={contextMenuPosition}
                 setContextMenuPosition={setContextMenuPosition}

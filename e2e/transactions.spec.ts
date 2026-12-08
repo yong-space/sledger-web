@@ -164,6 +164,132 @@ test('importing a file shows parsed rows and submits selected transactions', asy
     await expect(page.getByText('1 Transactions imported')).toBeVisible();
 });
 
+test('merging neighbouring import rows keeps the rest of the import selection', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const parsed = [
+        { id: 1, accountId: 1, date: '2024-03-01T00:00:00Z', amount: -12.5, remarks: 'Coffee', category: 'Food', subCategory: 'Cafe' },
+        { id: 2, accountId: 1, date: '2024-03-02T00:00:00Z', amount: -3.2, remarks: 'Tip', category: 'Food', subCategory: 'Cafe' },
+        { id: 3, accountId: 1, date: '2024-03-03T00:00:00Z', amount: -40, remarks: 'Refunded', category: 'Shopping', subCategory: 'Shopping' },
+    ];
+    await mockApi(page, {
+        'GET /api/account-issuer': issuers.map((i) => ({ ...i, canImport: true })),
+        'POST /api/import': parsed,
+        'POST /api/transaction': [ parsed[0] ],
+    });
+
+    await page.goto('/tx/1');
+    await page.getByRole('button', { name: 'Import' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+        name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('x'),
+    });
+    await expect(page.getByRole('gridcell', { name: 'Refunded' })).toBeVisible();
+
+    await expect(page.getByRole('row', { name: /Coffee/ }).getByRole('button', { name: 'Merge with row above' })).toBeDisabled();
+    await expect(page.getByRole('row', { name: /Refunded/ }).getByRole('button', { name: 'Merge with row below' })).toBeDisabled();
+
+    // skip the third row, then merge the first two
+    await page.getByRole('row', { name: /Refunded/ }).getByRole('checkbox').uncheck();
+    await page.getByRole('row', { name: /Coffee/ }).getByRole('button', { name: 'Merge with row below' }).click();
+
+    const dialog = page.getByRole('dialog');
+    const preview = dialog.getByRole('table', { name: 'Merge preview' });
+    const previewRows = preview.getByRole('row');
+    await expect(previewRows.nth(1)).toContainText('Coffee');
+    await expect(previewRows.nth(2)).toContainText('Tip');
+    const merged = previewRows.nth(3);
+    await expect(merged).toContainText('2024-03-01');
+    await expect(merged).toContainText('-15.70');
+    await expect(merged).toContainText('Coffee Tip');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+
+    await expect(page.getByRole('gridcell', { name: 'Coffee Tip' })).toBeVisible();
+    await expect(page.getByRole('gridcell', { name: 'Tip', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Coffee Tip/ }).getByRole('checkbox')).toBeChecked();
+    await expect(page.getByRole('row', { name: /Refunded/ }).getByRole('checkbox')).not.toBeChecked();
+
+    const submitRequest = page.waitForRequest((req) =>
+        req.url().includes('/api/transaction') && req.method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Import Transactions' }).click();
+    const body = (await submitRequest).postDataJSON();
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatchObject({ id: 1, amount: -15.7, remarks: 'Coffee Tip' });
+});
+
+test('import rows split from their row button and have no right-click menu', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await mockApi(page, {
+        'GET /api/account-issuer': issuers.map((i) => ({ ...i, canImport: true })),
+        'POST /api/import': [ { ...importedTransactions[0], id: 1, amount: -10 } ],
+    });
+
+    await page.goto('/tx/1');
+    await page.getByRole('button', { name: 'Import' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+        name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('x'),
+    });
+
+    await page.getByRole('gridcell', { name: 'Coffee' }).click({ button: 'right' });
+    await expect(page.getByRole('menuitem')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Split transaction' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox').first().fill('4');
+    await dialog.getByRole('button', { name: 'Split Transaction' }).click();
+
+    await expect(page.getByRole('gridcell', { name: 'Coffee' })).toHaveCount(2);
+    await expect(page.getByRole('gridcell', { name: '-4.00' })).toBeVisible();
+    await expect(page.getByRole('gridcell', { name: '-6.00' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /-6\.00/ }).getByRole('checkbox')).toBeChecked();
+});
+
+test('the billing month picker sets every import row for credit accounts', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const row = { accountId: 2, category: 'Food', subCategory: 'Food' };
+    const parsed = [
+        { ...row, id: 1, date: '2024-03-14T00:00:00Z', billingMonth: '2024-03-01T00:00:00Z', amount: -5, remarks: 'Bread' },
+        { ...row, id: 2, date: '2024-03-16T00:00:00Z', billingMonth: '2024-04-01T00:00:00Z', amount: -6, remarks: 'Milk' },
+    ];
+    await mockApi(page, {
+        'GET /api/account-issuer': issuers.map((i) => ({ ...i, canImport: true })),
+        'POST /api/import': parsed,
+        'POST /api/transaction': parsed,
+    });
+
+    await page.goto('/tx/2');
+    await page.getByRole('button', { name: 'Import' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+        name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('x'),
+    });
+    await expect(page.getByRole('gridcell', { name: '2024 Apr' })).toBeVisible();
+
+    // rows disagree, so the picker starts empty
+    const picker = page.getByRole('group', { name: 'Billing Month (all rows)' });
+    await expect(picker).toBeVisible();
+
+    // the import screen is sized to the window: the bottom bar must not push it into scrolling
+    const overflow = await page.evaluate(() => {
+        const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+        return { x: scrollWidth - clientWidth, y: scrollHeight - clientHeight };
+    });
+    expect(overflow).toEqual({ x: 0, y: 0 });
+    await expect(picker.getByRole('spinbutton', { name: 'Year' })).toHaveText('YYYY');
+
+    await picker.getByRole('button', { name: /choose date/i }).click();
+    await page.getByRole('radio', { name: 'April' }).click();
+
+    await expect(page.getByRole('gridcell', { name: '2024 Apr' })).toHaveCount(2);
+    await expect(page.getByRole('gridcell', { name: '2024 Mar' })).toHaveCount(0);
+    await expect(picker.getByRole('spinbutton', { name: 'Month' })).toHaveText('Apr');
+
+    const submitRequest = page.waitForRequest((req) =>
+        req.url().includes('/api/transaction') && req.method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Import Transactions' }).click();
+    const body = (await submitRequest).postDataJSON();
+    expect(body.map((t) => t.billingMonth)).toEqual([ '2024-04-01T00:00:00.000Z', '2024-04-01T00:00:00.000Z' ]);
+});
+
 test('Edit with one selected row opens a pre-filled edit dialog', async ({ page }) => {
     await page.goto('/tx/1');
     await page.getByRole('gridcell', { name: 'Groceries' }).click();
