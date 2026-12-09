@@ -89,8 +89,10 @@ const AddTransactionDialog = ({
     // Contributions are split by the backend, which knows the account's limits and balances.
     // Only a change the user makes asks for a new split, so editing keeps the stored amounts,
     // and only the latest request may apply its result.
+    // Until it arrives the split is stale, so submitting waits for it.
     const allocationWanted = useRef(false);
     const allocationRequest = useRef(0);
+    const [ allocating, setAllocating ] = useState(false);
     const wantAllocation = () => { allocationWanted.current = true; };
 
     // Companies from the loaded CPF history, most recently used first, so a new employer
@@ -160,6 +162,9 @@ const AddTransactionDialog = ({
 
     const submit = (event) => {
         event.preventDefault();
+        if (allocating) {
+            return;
+        }
         if (!date?.isValid()) {
             showStatus('error', 'Enter a valid date');
             return;
@@ -266,21 +271,38 @@ const AddTransactionDialog = ({
     };
 
     useEffect(() => {
+        // Any change supersedes a request still in flight, even when no new one is needed
+        const request = ++allocationRequest.current;
         const amount = parseFloat(amountValue);
         if (!allocationWanted.current || selectedAccount?.type !== 'Retirement' || code !== 'CON'
             || isNaN(amount) || !date?.isValid()) {
+            setAllocating(false);
             return;
         }
-        const request = ++allocationRequest.current;
-        const timer = setTimeout(() => getCpfAllocation(selectedAccount.id, amount, date.toISOString(), (allocation) => {
-            if (request === allocationRequest.current) {
-                setCpfAmounts(allocation);
-            }
-        }), 300);
+        setAllocating(true);
+        const isCurrent = () => request === allocationRequest.current;
+        const timer = setTimeout(() => getCpfAllocation(selectedAccount.id, amount, date.toISOString(),
+            (allocation) => {
+                if (isCurrent()) {
+                    if (allocation) {
+                        setCpfAmounts(allocation);
+                    }
+                    setAllocating(false);
+                }
+            },
+            ({ message }) => {
+                if (isCurrent()) {
+                    setAllocating(false);
+                    showStatus('error', message);
+                }
+            },
+        ), 300);
         return () => clearTimeout(timer);
     }, [ code, amountValue, date ]);
 
     const updateAmount = ({ target }) => {
+        // A split entered by hand (e.g. a voluntary top-up) is kept, not re-allocated
+        allocationWanted.current = false;
         const newCpfAmounts = { ...cpfAmounts, [target.name]: target.value };
         setCpfAmounts(newCpfAmounts);
         setAmountValue(Object.values(newCpfAmounts).reduce((a, i) => a + (parseFloat(i) || 0), 0).toFixed(2));
@@ -535,7 +557,7 @@ const AddTransactionDialog = ({
                 }}>
                     <Button
                         type="submit"
-                        loading={loading}
+                        loading={loading || allocating}
                         loadingPosition="center"
                         variant="contained"
                         color={transactionToEdit ? 'warning' : 'success'}

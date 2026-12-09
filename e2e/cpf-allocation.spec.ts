@@ -125,4 +125,45 @@ test('the split is still editable', async ({ page }) => {
     await page.getByLabel('Medisave Amount').fill('100');
 
     await expect(page.locator('#amount')).toHaveValue('2838.00');
+    await page.waitForTimeout(600);
+    await expectSplit(page, '2220.25', '517.75', '100');
+});
+
+test('submitting before the allocation arrives cannot save a stale split', async ({ page }) => {
+    await page.route('**/api/account/4/cpf-allocation*', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.fulfill({ json: cappedAllocation });
+    });
+    const posted: any[] = [];
+    page.on('request', (r) => {
+        if (r.url().endsWith('/api/transaction') && r.method() === 'POST') {
+            posted.push(r.postDataJSON()[0]);
+        }
+    });
+    await openAddDialog(page);
+    await pickCode(page, 'CON', 'CON: Contributions');
+    await page.locator('#amount').fill('2738');
+    await page.locator('#amount').press('Enter');
+
+    await expectSplit(page, '2220.25', '517.75', '0');
+    await page.getByRole('button', { name: 'Add Transaction' }).click();
+    await expect.poll(() => posted.length).toBeGreaterThan(0);
+    for (const tx of posted) {
+        expect([ tx.ordinaryAmount, tx.specialAmount, tx.medisaveAmount ].map(Number)).toEqual([ 2220.25, 517.75, 0 ]);
+    }
+});
+
+test('clearing the amount discards an allocation still in flight', async ({ page }) => {
+    await page.route('**/api/account/4/cpf-allocation*', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.fulfill({ json: cappedAllocation });
+    });
+    await openAddDialog(page);
+    await pickCode(page, 'CON', 'CON: Contributions');
+    await page.locator('#amount').fill('2738');
+    await page.waitForTimeout(500);
+    await page.locator('#amount').fill('');
+
+    await page.waitForTimeout(2000);
+    await expectSplit(page, '0', '0', '0');
 });
