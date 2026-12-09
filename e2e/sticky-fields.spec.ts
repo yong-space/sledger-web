@@ -73,7 +73,7 @@ test('a currency change sticks for the next Add dialog even when cancelled', asy
     await page.getByLabel('Currency').click();
     await page.getByRole('option', { name: 'USD' }).click();
     await page.getByRole('button', { name: 'Credit' }).click();
-    await page.locator('input[name="amount"]').fill('50');
+    await page.locator('#amount').fill('50');
     await page.getByLabel('Original Amount').fill('50');
     await page.getByLabel('Remarks').fill('New USD spend');
     await page.getByLabel('Category').fill('Shopping');
@@ -132,7 +132,7 @@ test('a typed (not picked) currency on a new transaction becomes the sticky defa
 
     await page.getByRole('button', { name: /add/i }).click();
     await page.getByLabel('Currency').fill('USD');
-    await page.locator('input[name="amount"]').fill('75');
+    await page.locator('#amount').fill('75');
     await page.getByLabel('Original Amount').fill('50');
     await page.getByLabel('Remarks').fill('New USD spend');
     await page.getByLabel('Category').fill('Shopping');
@@ -179,7 +179,7 @@ test('a cleared date blocks submission instead of crashing', async ({ page }) =>
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('button', { name: /add/i }).click();
-    await page.locator('input[name="amount"]').fill('5');
+    await page.locator('#amount').fill('5');
     await page.getByLabel('Remarks').fill('Snack');
     await page.getByLabel('Category').fill('Food');
     await page.getByRole('button', { name: 'Add Transaction' }).click();

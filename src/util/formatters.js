@@ -36,7 +36,7 @@ export const formatDate = (value) => !value ? '' : dayjs.utc(value).format('YYYY
 export const formatDateRelative = (value) => !value ? '' : dayjs(value).fromNow();
 export const formatMonth = (value) => !value ? '' : dayjs.utc(value).format('YYYY MMM');
 
-const restrictFormat = (value, allowNegative) => {
+export const restrictFormat = (value, allowNegative) => {
     const pattern = allowNegative ? /[^0-9\.\-]/g : /[^0-9\.]/g;
     value = value.replace(pattern, '');
     const dotIndex = value.indexOf('.');

@@ -7,7 +7,8 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import api from '../core/api';
 import { useState } from 'react';
-import { numericProps } from '../util/formatters';
+import MoneyField from '../core/money-field';
+import { formatDecimal } from '../util/formatters';
 import { refreshRows, withCategoryLabel } from './transaction-rows';
 
 const SplitTransactionDialog = ({ mode, tx, setTx, apiRef, selectionModel, setSelectionModel, setTransactions }) => {
@@ -80,17 +81,14 @@ const SplitTransactionDialog = ({ mode, tx, setTx, apiRef, selectionModel, setSe
                         justifyContent: "space-between",
                         pb: 2
                     }}>
-                    <TextField
+                    <MoneyField
                         required
                         value={value1}
                         onChange={({ target }) => setValue1(target.value)}
-                        slotProps={{
-                            htmlInput: numericProps
-                        }}
                     />
                     <TextField
                         disabled
-                        value={value2 === Math.abs(tx.amount) || value2 < 0.01 ? 'INVALID' : value2}
+                        value={value2 === Math.abs(tx.amount) || value2 < 0.01 ? 'INVALID' : formatDecimal(value2)}
                     />
                 </Stack>
 

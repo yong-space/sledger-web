@@ -2,7 +2,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import { useEffect, useRef } from 'react';
 import styled from 'styled-components';
-import { numericProps } from '../util/formatters';
+import MoneyField from '../core/money-field';
 
 const ForeignCurrencyBar = styled.div`
     display: flex;
@@ -56,17 +56,13 @@ export default ({
                         }} />
                 )}
             />
-            <TextField
+            <MoneyField
                 fullWidth
                 required
                 name="originalAmount"
                 label="Original Amount"
                 value={originalAmount}
                 onChange={({ target }) => setOriginalAmount(target.value)}
-                onFocus={({ target }) => target.select()}
-                slotProps={{
-                    htmlInput: numericProps
-                }}
             />
         </ForeignCurrencyBar>
     );

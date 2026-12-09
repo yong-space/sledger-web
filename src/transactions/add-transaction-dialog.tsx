@@ -22,9 +22,9 @@ import minMax from 'dayjs/plugin/minMax';
 import utc from 'dayjs/plugin/utc';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../core/api';
+import MoneyField from '../core/money-field';
 import state from '../core/state';
 import { cpfCodes } from '../util/cpf-codes';
-import { numericProps, numericPropsNegative } from '../util/formatters';
 import AutoFill from './auto-fill';
 import FxField from './fx-field';
 import { upsertRows } from './transaction-rows';
@@ -256,7 +256,6 @@ const AddTransactionDialog = ({
         }
     };
 
-    const handleFocus = ({ target }) => target.select();
 
     const updateCpfAmounts = ({ target }) => {
         if (code === 'CON') {
@@ -379,7 +378,7 @@ const AddTransactionDialog = ({
             </ToggleButtonGroup>
         ),
         amount: (
-            <TextField
+            <MoneyField
                 key="amount"
                 id="amount"
                 required
@@ -387,8 +386,6 @@ const AddTransactionDialog = ({
                 label="Amount"
                 value={amountValue}
                 onChange={handleAmountChange}
-                slotProps={{ htmlInput: numericProps}}
-                onFocus={handleFocus}
             />
         ),
         fx: (
@@ -474,39 +471,36 @@ const AddTransactionDialog = ({
             />
         ),
         ordinaryAmount: (
-            <TextField
+            <MoneyField
                 required
+                allowNegative
                 key="ordinaryAmount"
                 name="ordinaryAmount"
                 label="Ordinary Amount"
                 value={cpfAmounts.ordinaryAmount}
                 onChange={updateAmount}
-                slotProps={{ htmlInput: numericPropsNegative }}
-                onFocus={handleFocus}
             />
         ),
         specialAmount: (
-            <TextField
+            <MoneyField
                 required
+                allowNegative
                 key="specialAmount"
                 name="specialAmount"
                 label="Special Amount"
                 value={cpfAmounts.specialAmount}
                 onChange={updateAmount}
-                slotProps={{ htmlInput: numericPropsNegative }}
-                onFocus={handleFocus}
             />
         ),
         medisaveAmount: (
-            <TextField
+            <MoneyField
                 required
+                allowNegative
                 key="medisaveAmount"
                 name="medisaveAmount"
                 label="Medisave Amount"
                 value={cpfAmounts.medisaveAmount}
                 onChange={updateAmount}
-                slotProps={{ htmlInput: numericPropsNegative }}
-                onFocus={handleFocus}
             />
         ),
     };

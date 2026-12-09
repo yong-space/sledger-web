@@ -37,10 +37,14 @@ const pickCode = async (page: Page, code: string, label: string) => {
     await page.getByRole('option', { name: label }).click();
 };
 
+// Compares amounts, not display: fields show thousands separators once they lose focus
+const amountOf = (page: Page, label: string) => async () =>
+    Number((await (label === 'Amount' ? page.locator('#amount') : page.getByLabel(label)).inputValue()).replace(/,/g, ''));
+
 const expectSplit = async (page: Page, ordinary: string, special: string, medisave: string) => {
-    await expect(page.getByLabel('Ordinary Amount')).toHaveValue(ordinary);
-    await expect(page.getByLabel('Special Amount')).toHaveValue(special);
-    await expect(page.getByLabel('Medisave Amount')).toHaveValue(medisave);
+    await expect.poll(amountOf(page, 'Ordinary Amount')).toBe(Number(ordinary));
+    await expect.poll(amountOf(page, 'Special Amount')).toBe(Number(special));
+    await expect.poll(amountOf(page, 'Medisave Amount')).toBe(Number(medisave));
 };
 
 test.beforeEach(async ({ page }) => {
@@ -144,7 +148,7 @@ test('the split is still editable', async ({ page }) => {
 
     await page.getByLabel('Medisave Amount').fill('100');
 
-    await expect(page.locator('#amount')).toHaveValue('2838.00');
+    await expect.poll(amountOf(page, 'Amount')).toBe(2838);
     await page.waitForTimeout(600);
     await expectSplit(page, '2220.25', '517.75', '100');
 });
