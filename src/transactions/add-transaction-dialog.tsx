@@ -20,7 +20,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/en-sg';
 import minMax from 'dayjs/plugin/minMax';
 import utc from 'dayjs/plugin/utc';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import api from '../core/api';
 import state from '../core/state';
 import { cpfCodes } from '../util/cpf-codes';
@@ -75,7 +75,7 @@ const AddTransactionDialog = ({
     });
     const [ loading, setLoading ] = state.useState(state.loading);
     const [ accounts, setAccounts ] = state.useState(state.accounts);
-    const setTransactions = state.useState(state.transactions)[1];
+    const [ transactions, setTransactions ] = state.useState(state.transactions);
     const selectedAccount = !transactionToEdit ? state.useState(state.selectedAccount)[0]
         : accounts.find(({ id }) => id === transactionToEdit.accountId);
     const [ categories, setCategories ] = state.useState(state.categories);
@@ -83,8 +83,20 @@ const AddTransactionDialog = ({
     const setVisibleTransactionId = state.useState(state.visibleTransactionId)[1];
     const {
         listAccounts, addTransaction, editTransaction, listTransactions,
-        showStatus, suggestRemarks, suggestCompany, getCategories,
+        showStatus, suggestRemarks, getCategories,
     } = api();
+
+    // Companies from the loaded CPF history, most recently used first, so a new employer
+    // is suggested as soon as it appears instead of waiting to outnumber the old one
+    const recentCompanies = useMemo(() => {
+        if (selectedAccount?.type !== 'Retirement') {
+            return [];
+        }
+        const byDate = (transactions ?? [])
+            .filter(({ company }) => company?.trim())
+            .sort((a, b) => dayjs.utc(b.date).valueOf() - dayjs.utc(a.date).valueOf());
+        return Array.from(new Set(byDate.map(({ company }) => company.trim())));
+    }, [ transactions, selectedAccount ]);
 
     useEffect(() => {
         if (categories.length > 0) {
@@ -407,14 +419,16 @@ const AddTransactionDialog = ({
             />
         ),
         company: (
-            <AutoFill
+            <Autocomplete
                 key="company"
-                promise={suggestCompany}
-                initValue={transactionToEdit?.company}
-                fieldProps={{
-                    name: 'company',
-                    label: 'Company'
-                }}
+                freeSolo
+                autoComplete
+                options={recentCompanies}
+                filterOptions={createFilterOptions({ limit: 5 })}
+                defaultValue={transactionToEdit?.company || null}
+                renderInput={(params) => (
+                    <TextField name="company" label="Company" {...params} />
+                )}
                 sx={{ display: (code === 'CON') ? 'flex' : 'none' }}
             />
         ),

@@ -8,6 +8,7 @@ export type Transaction = {
     remarks?: string;
     originalAmount?: number;
     code?: string;
+    company?: string;
     billingMonth?: string;
     forMonth?: string;
 }

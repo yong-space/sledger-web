@@ -30,7 +30,6 @@ export async function mockApi(page: Page, overrides: RouteOverrides = {}): Promi
         'GET /api/portfolio': null,
         'GET /api/suggest/categories': [],
         'GET /api/suggest/remarks': [],
-        'GET /api/suggest/company': [],
     };
 
     const routes = { ...defaults, ...overrides };
