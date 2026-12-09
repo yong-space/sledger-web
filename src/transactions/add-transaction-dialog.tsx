@@ -281,7 +281,7 @@ const AddTransactionDialog = ({
         }
         setAllocating(true);
         const isCurrent = () => request === allocationRequest.current;
-        const timer = setTimeout(() => getCpfAllocation(selectedAccount.id, amount, date.toISOString(),
+        const timer = setTimeout(() => getCpfAllocation(selectedAccount.id, amount, date.toISOString(), transactionToEdit?.id,
             (allocation) => {
                 if (isCurrent()) {
                     if (allocation) {

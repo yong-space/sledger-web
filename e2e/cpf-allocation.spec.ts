@@ -95,6 +95,26 @@ test('editing a contribution keeps its stored split', async ({ page }) => {
     await expectSplit(page, '600', '200', '200');
 });
 
+test('re-allocating an edited contribution leaves it out of its own balance', async ({ page }) => {
+    const requests = allocationRequests(page);
+    await page.goto('/tx/4');
+    await page.getByText('Old Employer').first().dblclick();
+    await page.locator('#amount').fill('2738');
+
+    await expectSplit(page, '2220.25', '517.75', '0');
+    expect(requests[requests.length - 1].searchParams.get('excludeId')).toBe('41');
+});
+
+test('a new contribution sends no excluded transaction', async ({ page }) => {
+    const requests = allocationRequests(page);
+    await openAddDialog(page);
+    await pickCode(page, 'CON', 'CON: Contributions');
+    await page.locator('#amount').fill('2738');
+
+    await expectSplit(page, '2220.25', '517.75', '0');
+    expect(requests[requests.length - 1].searchParams.has('excludeId')).toBe(false);
+});
+
 test('a slow earlier allocation does not overwrite a newer one', async ({ page }) => {
     await page.route('**/api/account/4/cpf-allocation*', async (route) => {
         const amount = new URL(route.request().url()).searchParams.get('amount');
