@@ -20,7 +20,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/en-sg';
 import minMax from 'dayjs/plugin/minMax';
 import utc from 'dayjs/plugin/utc';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../core/api';
 import state from '../core/state';
 import { cpfCodes } from '../util/cpf-codes';
@@ -83,8 +83,15 @@ const AddTransactionDialog = ({
     const setVisibleTransactionId = state.useState(state.visibleTransactionId)[1];
     const {
         listAccounts, addTransaction, editTransaction, listTransactions,
-        showStatus, suggestRemarks, getCategories,
+        showStatus, suggestRemarks, getCategories, getCpfAllocation,
     } = api();
+
+    // Contributions are split by the backend, which knows the account's limits and balances.
+    // Only a change the user makes asks for a new split, so editing keeps the stored amounts,
+    // and only the latest request may apply its result.
+    const allocationWanted = useRef(false);
+    const allocationRequest = useRef(0);
+    const wantAllocation = () => { allocationWanted.current = true; };
 
     // Companies from the loaded CPF history, most recently used first, so a new employer
     // is suggested as soon as it appears instead of waiting to outnumber the old one
@@ -247,13 +254,8 @@ const AddTransactionDialog = ({
     const handleFocus = ({ target }) => target.select();
 
     const updateCpfAmounts = ({ target }) => {
-        if (selectedAccount.type === 'Retirement' && code === 'CON') {
-            const value = isNaN(parseFloat(target.value)) ? 0 : target.value;
-            setCpfAmounts({
-                ordinaryAmount: (value * parseFloat(selectedAccount?.ordinaryRatio)).toFixed(2),
-                specialAmount: (value * parseFloat(selectedAccount?.specialRatio)).toFixed(2),
-                medisaveAmount: (value * parseFloat(selectedAccount?.medisaveRatio)).toFixed(2)
-            });
+        if (code === 'CON') {
+            wantAllocation();
         } else {
             setCpfAmounts({
                 ordinaryAmount: target.value,
@@ -262,6 +264,21 @@ const AddTransactionDialog = ({
             });
         }
     };
+
+    useEffect(() => {
+        const amount = parseFloat(amountValue);
+        if (!allocationWanted.current || selectedAccount?.type !== 'Retirement' || code !== 'CON'
+            || isNaN(amount) || !date?.isValid()) {
+            return;
+        }
+        const request = ++allocationRequest.current;
+        const timer = setTimeout(() => getCpfAllocation(selectedAccount.id, amount, date.toISOString(), (allocation) => {
+            if (request === allocationRequest.current) {
+                setCpfAmounts(allocation);
+            }
+        }), 300);
+        return () => clearTimeout(timer);
+    }, [ code, amountValue, date ]);
 
     const updateAmount = ({ target }) => {
         const newCpfAmounts = { ...cpfAmounts, [target.name]: target.value };
@@ -280,8 +297,10 @@ const AddTransactionDialog = ({
         }
     };
 
-    const shiftDate = (amount, unit) =>
+    const shiftDate = (amount, unit) => {
+        wantAllocation();
         setDate((date?.isValid() ? date : dayjs.utc()).add(amount, unit).startOf('day'));
+    };
 
     const shiftMonth = (amount) =>
         setMonth((month?.isValid() ? month : dayjs.utc().startOf('month')).add(amount, 'month'));
@@ -293,7 +312,7 @@ const AddTransactionDialog = ({
                 label="Date"
                 value={date}
                 format="YYYY-MM-DD"
-                onChange={(newValue) => setDate(newValue)}
+                onChange={(newValue) => { wantAllocation(); setDate(newValue); }}
                 slots={{ inputAdornment: StepperAdornment }}
                 slotProps={{
                     textField: { variant: 'outlined' },
@@ -415,7 +434,7 @@ const AddTransactionDialog = ({
                         }} />
                 )}
                 value={code}
-                onChange={(_, v) => setCode(v?.toUpperCase() || '')}
+                onChange={(_, v) => { wantAllocation(); setCode(v?.toUpperCase() || ''); }}
             />
         ),
         company: (

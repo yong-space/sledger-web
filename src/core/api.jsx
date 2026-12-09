@@ -89,6 +89,8 @@ const api = () => {
         editAccountSort: (accountId, direction, callback) => apiCall(PUT, `account/${accountId}/sort/${direction}`, callback),
         deleteAccount: (id, callback) => apiCall(DELETE, `account/${id}`, callback),
         listTransactions: (id, callback) => apiCall(GET, `transaction/${id}`, callback),
+        getCpfAllocation: (accountId, amount, date, callback) => apiCall(GET,
+            `account/${accountId}/cpf-allocation?amount=${clean(amount)}&date=${clean(date)}`, callback),
         listTransactionsWithQuery: (id, query, callback) => apiCall(GET, `transaction/${id}?q=${query}`, callback),
         addTransaction: (payload, callback) => apiCall(POST, 'transaction', callback, payload),
         editTransaction: (payload, callback) => apiCall(PUT, 'transaction', callback, payload),
