@@ -68,8 +68,8 @@ test.describe('CPF account limits', () => {
         await page.getByRole('button', { name: /add/i }).click();
         await page.getByRole('button', { name: 'Retirement' }).click();
 
-        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('79000');
-        await expect(page.getByLabel('Full Retirement Sum')).toHaveValue('220400');
+        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('79,000');
+        await expect(page.getByLabel('Full Retirement Sum')).toHaveValue('220,400');
 
         const request = page.waitForRequest((r) => r.url().endsWith('/api/account') && r.method() === 'POST');
         await page.getByRole('button', { name: 'Add Account' }).click();
@@ -78,13 +78,31 @@ test.describe('CPF account limits', () => {
         expect(body.fullRetirementSum).toBe(220400);
     });
 
+    test('typed limits show thousands separators and submit as numbers', async ({ page }) => {
+        await mockApi(page, { 'GET /api/account': [ cpfAccount ] });
+        await page.goto('/settings/accounts');
+        await page.getByText('CPF').first().click();
+        await page.getByRole('button', { name: /edit/i }).click();
+
+        await page.getByLabel('Basic Healthcare Sum').fill('79000');
+        await page.getByLabel('Full Retirement Sum').fill('1234567');
+        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('79,000');
+        await expect(page.getByLabel('Full Retirement Sum')).toHaveValue('1,234,567');
+
+        const request = page.waitForRequest((r) => r.url().endsWith('/api/account/3') && r.method() === 'PUT');
+        await page.getByRole('button', { name: 'Edit Account' }).click();
+        const body = (await request).postDataJSON();
+        expect(body.basicHealthcareSum).toBe(79000);
+        expect(body.fullRetirementSum).toBe(1234567);
+    });
+
     test('blank limits are sent as null', async ({ page }) => {
         await mockApi(page, { 'GET /api/account': [ cpfAccount ] });
         await page.goto('/settings/accounts');
         await page.getByText('CPF').first().click();
         await page.getByRole('button', { name: /edit/i }).click();
 
-        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('75500');
+        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('75,500');
         await page.getByLabel('Basic Healthcare Sum').fill('');
         await page.getByLabel('Full Retirement Sum').fill('');
 

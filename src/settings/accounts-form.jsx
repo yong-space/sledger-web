@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useTheme } from '@mui/material/styles';
-import { numericProps } from '../util/formatters';
 import Alert from '@mui/material/Alert';
 import api from '../core/api';
 import Button from '@mui/material/Button';
@@ -20,6 +19,24 @@ import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import useMediaQuery from '@mui/material/useMediaQuery';
+
+// Whole-dollar amount shown with thousands separators; the form submits the formatted text
+const formatThousands = (value) => {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    return digits ? Number(digits).toLocaleString('en') : '';
+};
+
+const ThousandsField = ({ defaultValue, ...props }) => {
+    const [ value, setValue ] = useState(formatThousands(defaultValue));
+    return (
+        <TextField
+            {...props}
+            value={value}
+            onChange={({ target }) => setValue(formatThousands(target.value))}
+            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+        />
+    );
+};
 
 const AccountsDialog = ({ issuers, accounts, setAccounts, setShowAddDialog, accountToEdit, setAccountToEdit }) => {
     const theme = useTheme();
@@ -67,7 +84,10 @@ const AccountsDialog = ({ issuers, accounts, setAccounts, setShowAddDialog, acco
             return;
         }
         if (newAccount.type === 'Retirement') {
-            const toLimit = (value) => value === undefined || value === '' ? null : parseFloat(value);
+            const toLimit = (value) => {
+                const digits = (value ?? '').replace(/,/g, '');
+                return digits === '' ? null : parseFloat(digits);
+            };
             newAccount = {
                 ...newAccount,
                 ...cpfRatio,
@@ -163,23 +183,21 @@ const AccountsDialog = ({ issuers, accounts, setAccounts, setShowAddDialog, acco
         ),
         cpfSlider: !hasCpfAccount() && <CpfSlider key="cpfSlider" {...{ cpfRatio, setCpfRatio, cpfAllocationInvalid }} />,
         basicHealthcareSum: !hasCpfAccount() && (
-            <TextField
+            <ThousandsField
                 key="basicHealthcareSum"
                 name="basicHealthcareSum"
                 label="Basic Healthcare Sum"
                 helperText="Medisave limit; contributions above it overflow to SA, then OA"
                 defaultValue={accountToEdit ? (accountToEdit.basicHealthcareSum ?? '') : 79000}
-                slotProps={{ htmlInput: numericProps }}
             />
         ),
         fullRetirementSum: !hasCpfAccount() && (
-            <TextField
+            <ThousandsField
                 key="fullRetirementSum"
                 name="fullRetirementSum"
                 label="Full Retirement Sum"
                 helperText="SA limit for Medisave overflow; the rest goes to OA"
                 defaultValue={accountToEdit ? (accountToEdit.fullRetirementSum ?? '') : 220400}
-                slotProps={{ htmlInput: numericProps }}
             />
         ),
     };
