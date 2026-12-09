@@ -55,3 +55,43 @@ test('confirming account delete shows success message', async ({ page }) => {
 
     await expect(page.getByText(/account deleted/i)).toBeVisible();
 });
+
+test.describe('CPF account limits', () => {
+    const cpfAccount = {
+        id: 3, name: 'CPF', type: 'Retirement', issuerId: 1, balance: 10000.00, visible: true, sortOrder: 0,
+        ordinaryRatio: 0.5677, specialRatio: 0.1891, medisaveRatio: 0.2432,
+        basicHealthcareSum: 75500, fullRetirementSum: 213000,
+    };
+
+    test('new CPF account defaults to the 2026 limits', async ({ page }) => {
+        await page.goto('/settings/accounts');
+        await page.getByRole('button', { name: /add/i }).click();
+        await page.getByRole('button', { name: 'Retirement' }).click();
+
+        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('79000');
+        await expect(page.getByLabel('Full Retirement Sum')).toHaveValue('220400');
+
+        const request = page.waitForRequest((r) => r.url().endsWith('/api/account') && r.method() === 'POST');
+        await page.getByRole('button', { name: 'Add Account' }).click();
+        const body = (await request).postDataJSON();
+        expect(body.basicHealthcareSum).toBe(79000);
+        expect(body.fullRetirementSum).toBe(220400);
+    });
+
+    test('blank limits are sent as null', async ({ page }) => {
+        await mockApi(page, { 'GET /api/account': [ cpfAccount ] });
+        await page.goto('/settings/accounts');
+        await page.getByText('CPF').first().click();
+        await page.getByRole('button', { name: /edit/i }).click();
+
+        await expect(page.getByLabel('Basic Healthcare Sum')).toHaveValue('75500');
+        await page.getByLabel('Basic Healthcare Sum').fill('');
+        await page.getByLabel('Full Retirement Sum').fill('');
+
+        const request = page.waitForRequest((r) => r.url().endsWith('/api/account/3') && r.method() === 'PUT');
+        await page.getByRole('button', { name: 'Edit Account' }).click();
+        const body = (await request).postDataJSON();
+        expect(body.basicHealthcareSum).toBeNull();
+        expect(body.fullRetirementSum).toBeNull();
+    });
+});

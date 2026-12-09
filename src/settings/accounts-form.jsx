@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTheme } from '@mui/material/styles';
+import { numericProps } from '../util/formatters';
 import Alert from '@mui/material/Alert';
 import api from '../core/api';
 import Button from '@mui/material/Button';
@@ -66,9 +67,12 @@ const AccountsDialog = ({ issuers, accounts, setAccounts, setShowAddDialog, acco
             return;
         }
         if (newAccount.type === 'Retirement') {
+            const toLimit = (value) => value === undefined || value === '' ? null : parseFloat(value);
             newAccount = {
                 ...newAccount,
-                ...cpfRatio
+                ...cpfRatio,
+                basicHealthcareSum: toLimit(newAccount.basicHealthcareSum),
+                fullRetirementSum: toLimit(newAccount.fullRetirementSum),
             };
         }
 
@@ -158,10 +162,30 @@ const AccountsDialog = ({ issuers, accounts, setAccounts, setShowAddDialog, acco
             </Alert>
         ),
         cpfSlider: !hasCpfAccount() && <CpfSlider key="cpfSlider" {...{ cpfRatio, setCpfRatio, cpfAllocationInvalid }} />,
+        basicHealthcareSum: !hasCpfAccount() && (
+            <TextField
+                key="basicHealthcareSum"
+                name="basicHealthcareSum"
+                label="Basic Healthcare Sum"
+                helperText="Medisave limit; contributions above it overflow to SA, then OA"
+                defaultValue={accountToEdit ? (accountToEdit.basicHealthcareSum ?? '') : 79000}
+                slotProps={{ htmlInput: numericProps }}
+            />
+        ),
+        fullRetirementSum: !hasCpfAccount() && (
+            <TextField
+                key="fullRetirementSum"
+                name="fullRetirementSum"
+                label="Full Retirement Sum"
+                helperText="SA limit for Medisave overflow; the rest goes to OA"
+                defaultValue={accountToEdit ? (accountToEdit.fullRetirementSum ?? '') : 220400}
+                slotProps={{ htmlInput: numericProps }}
+            />
+        ),
     };
 
     const cashFields = [ fields.issuer, fields.name, fields.multiCurrency ];
-    const cpfFields = [ fields.singleAccountInfo, fields.cpfSlider ];
+    const cpfFields = [ fields.singleAccountInfo, fields.cpfSlider, fields.basicHealthcareSum, fields.fullRetirementSum ];
 
     const getFields = () => {
         if (type === 'Retirement') {

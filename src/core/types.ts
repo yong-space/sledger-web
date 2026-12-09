@@ -50,6 +50,8 @@ export type CpfAccount = Account & {
     ordinaryRatio: string;
     specialRatio: string;
     medisaveRatio: string;
+    basicHealthcareSum?: number;
+    fullRetirementSum?: number;
 }
 
 export type AnyAccount = CashAccount | CreditAccount | CpfAccount;
